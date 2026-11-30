@@ -1032,8 +1032,9 @@
       ${kpiCard("R. 증감", amt(rcA), rCardMeta(d.r_split, rdA, chA.amount, chA.funnels, rDrills("acr")), "neg", rDrills("acr").all)}
       ${kpiCard("A+C. 기여매출", amt(t.AC), `<span class="row"><span>${cnt(t.funnels_A + t.funnels_C)}건</span></span>`, "", { scope: "acr", acr_type: ["A", "C"] })}
     </div>
+    ${recBox(d)}
     ${genStrip(t.AC, t.funnels_A + t.funnels_C, rtA, `R = 재계약 후 매출(감소분 반영) · ${lbl}`)}
-    <p class="ov-ref">고유 Funnel 수는 월별 반복 반영 횟수가 아님 · R. 발생매출은 R. 증감(기여매출)과 달리 재계약 후 매출 전체입니다.</p>${recBox(d)}${rSplitLine(d)}
+    <p class="ov-ref">고유 Funnel 수는 월별 반복 반영 횟수가 아님 · R. 발생매출은 R. 증감(기여매출)과 달리 재계약 후 매출 전체입니다.</p>${rSplitLine(d)}
     ${acrByWinCard(byWin)}
     ${acrYearsCard(ay, ayWin, aySpan)}
     ${Object.keys(d.excluded).length ? `<div class="notice warn">확정 조건이지만 이 지표에서 제외: ${Object.entries(d.excluded).map(([r, n]) => `${esc(r)} ${n}건`).join(", ")} <span class="link" data-drill='${esc(JSON.stringify({ scope: "acr_excluded" }))}'>목록 보기</span></div>` : ""}
