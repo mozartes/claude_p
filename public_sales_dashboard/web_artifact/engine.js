@@ -536,7 +536,7 @@
     const [yy, mm] = base.split("-").map(Number);
     const P = {
       base_date: base, base_ms: Date.UTC(yy, mm - 1, +base.slice(8)), base_ym: yy * 100 + mm,
-      ym_from: from, ym_to: to, level: ["all", "team", "am"].includes(d.level) ? d.level : "all",
+      ym_from: from, ym_to: to, level: listOf(d.ams).length ? "am" : ["all", "team", "am"].includes(d.level) ? d.level : "all",  // AM 선택 시 조직별 표는 AM 단위
       teams: listOf(d.teams), ams: listOf(d.ams), types, products: listOf(d.products), user_products: listOf(d.products),
       product_group: CFG.PRODUCT_GROUPS[d.product_group] ? d.product_group : "all",
       search: String(d.search || "").trim().slice(0, 100), mode: MODES[d.mode] ? d.mode : "term",

@@ -148,6 +148,8 @@
   function syncYear(f) { const y = Number(String(f.ym_from || "").slice(0, 4)); if (y) f.total_year = y; }
   // 집계연도 버튼: 기여매출 기준을 그 연도 1~12월로 함께 바꿈
   function setYear(y) { S.f.total_year = y; S.f.ym_from = `${y}-01`; S.f.ym_to = `${y}-12`; renderFilterInputs(); }
+  // AM을 골랐으면 조직별 표·드릴은 AM 단위(집계 수준이 팀/담당이어도)
+  function amLv() { return S.f.level === "am" || (S.f.ams || []).length > 0; }
   function readFilters() {
     const f = S.f;
     f.base_date = $("f_base").value || S.meta.defaults.base_date;
@@ -748,9 +750,9 @@
     </section>`;
     // ④ 팀·AM별 확인 과제
     const maxL = Math.max(1, ...d.team_checks.map((t) => t.level1 || 0));
-    h += `<section class="ov-sec"><div class="card"><div class="card-head"><h3>④ ${S.f.level === "am" ? "AM" : "팀"}별 확인 과제</h3><span class="muted">우선 확인 규칙에 해당하는 고유 Funnel 수 · 행 클릭 → 목록</span></div>
-        <div class="table-wrap" style="max-height:340px"><table class="t"><thead><tr><th>${S.f.level === "am" ? "AM(팀)" : "팀"}</th><th class="num">확인 Funnel</th><th class="num">높음</th><th class="num">예정월 경과</th><th class="num">감액 예상</th><th class="num">장기 미갱신(${S.f.th.stale_long_days}일)</th></tr></thead>
-        <tbody>${d.team_checks.map((t) => `<tr class="clickable" data-drill='${esc(JSON.stringify(S.f.level === "am" ? { scope: "checks", am_key: t.key } : { scope: "checks", team: t.key }))}'>
+    h += `<section class="ov-sec"><div class="card"><div class="card-head"><h3>④ ${amLv() ? "AM" : "팀"}별 확인 과제</h3><span class="muted">우선 확인 규칙에 해당하는 고유 Funnel 수 · 행 클릭 → 목록</span></div>
+        <div class="table-wrap" style="max-height:340px"><table class="t"><thead><tr><th>${amLv() ? "AM(팀)" : "팀"}</th><th class="num">확인 Funnel</th><th class="num">높음</th><th class="num">예정월 경과</th><th class="num">감액 예상</th><th class="num">장기 미갱신(${S.f.th.stale_long_days}일)</th></tr></thead>
+        <tbody>${d.team_checks.map((t) => `<tr class="clickable" data-drill='${esc(JSON.stringify(amLv() ? { scope: "checks", am_key: t.key } : { scope: "checks", team: t.key }))}'>
           <td>${esc(t.am ? `${t.am} (${t.team})` : t.team)}</td><td class="num">${cnt(t.funnels)}</td><td class="num"><span class="heat" style="background:color-mix(in srgb, var(--neg) ${Math.round((t.level1 || 0) / maxL * 26)}%, transparent)">${cnt(t.level1)}</span></td>
           <td class="num">${cnt(t.by_code.OVERDUE || 0)}</td><td class="num">${cnt(t.by_code.RENEWAL_DECREASE || 0)}</td><td class="num">${cnt(t.by_code.STALE_LONG || 0)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">해당 없음</td></tr>'}</tbody></table></div></div></section>`;
     // 상세 목록 5개는 탭 1개로 접음(선택 탭만 표시)
@@ -845,8 +847,8 @@
     </div>
     <div class="grid cols-2" style="margin-top:14px">
       <div class="card"><h3>③ 해지확정</h3><p class="desc">실제 해지일·청구 중단일이 없어 해지월로 단정하지 않음 · 기존 ${amt(ch.prev)} / 변경 ${amt(ch.new)} / 월매출합계 ${amt(ch.monthly)}</p>
-        <div class="table-wrap" style="max-height:300px"><table class="t"><thead><tr><th>${S.f.level === "am" ? "AM(팀)" : "팀"}</th><th class="num">건수</th><th class="num">기존매출</th><th class="num">변경매출</th><th class="num">월매출합계</th></tr></thead>
-        <tbody>${ch.by_org.map((r) => `<tr class="clickable" data-drill='${esc(JSON.stringify(Object.assign({ acr_type: ["R"], status: ["해지확정"], period: "win_ym" }, S.f.level === "am" ? { am_key: r.key } : { team: r.key })))}'><td>${esc(r.am ? `${r.am} (${r.team})` : r.team)}</td><td class="num">${cnt(r.count)}</td><td class="num">${amt(r.prev)}</td><td class="num">${amt(r.new)}</td><td class="num">${amt(r.monthly)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">해당 없음</td></tr>'}</tbody></table></div></div>
+        <div class="table-wrap" style="max-height:300px"><table class="t"><thead><tr><th>${amLv() ? "AM(팀)" : "팀"}</th><th class="num">건수</th><th class="num">기존매출</th><th class="num">변경매출</th><th class="num">월매출합계</th></tr></thead>
+        <tbody>${ch.by_org.map((r) => `<tr class="clickable" data-drill='${esc(JSON.stringify(Object.assign({ acr_type: ["R"], status: ["해지확정"], period: "win_ym" }, amLv() ? { am_key: r.key } : { team: r.key })))}'><td>${esc(r.am ? `${r.am} (${r.team})` : r.team)}</td><td class="num">${cnt(r.count)}</td><td class="num">${amt(r.prev)}</td><td class="num">${amt(r.new)}</td><td class="num">${amt(r.monthly)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">해당 없음</td></tr>'}</tbody></table></div></div>
       <div class="card"><div class="grid cols-2">${reasonTable(ch.reason, "해지사유")}${reasonTable(ch.type, "해지유형")}</div></div>
     </div>
     <div class="card" style="margin-top:14px"><h3>④ 재계약 확인 목록</h3>
@@ -992,7 +994,7 @@
     const t = d.totals, ser = S.ui.acrSeries;
     const term = d.mode === "term";
     const lbl = term ? "기간 합계(월별 추정값 합)" : "매출개시월 기준 합계";
-    const orgRows = netRows(S.f.level === "am" ? d.by_am : d.by_team);
+    const orgRows = netRows(amLv() ? d.by_am : d.by_team);
     // 월별 차트·기간별 표 = 신규 발생분(매출개시월). 카드·조직별 표·누적은 현재 기준(계약기간 반영) 합계
     const svA = term ? (await api("/view/acr", { filters: Object.assign({}, S.f, { mode: "start" }) })).data : null;
     const newM = term ? ((svA || {}).monthly || []) : d.monthly;
@@ -1042,9 +1044,9 @@
       <div class="legend" id="serSel">${["A", "C", "R", "AC", "ACR"].map((k) => `<label><input type="checkbox" value="${k}" ${ser.includes(k) ? "checked" : ""}><i style="background:${COLORS[k]}"></i>${SERIES_LABEL[k]}</label>`).join("")}</div></div>
       <p class="desc">막대=A·C·R, 선=합산 · 그 기간에 매출이 새로 시작된 건${term ? " · 굵은 녹색 선=A+C+R 매출(월증가): 그 기간에 실제 발생하는 매출 전체(카드 합계 기준)" : ""} · 단위 ${esc(unitName())} · 월별 보기에서 클릭 → 그 달에 매출이 시작된 Funnel</p>
       <div class="chart-box tall"><canvas id="acrChart"></canvas></div></div>
-    ${tabsBlock("acr", [["period", "기간별 표", `<div class="card"><div class="card-head"><h3>기간별 표</h3><span class="muted">신규 발생분${term ? " · 기간 합은 카드(계약기간 반영 합계)와 다름" : ""}</span></div>${periodTable(pRows, pPool, { first: "기간", drill: (x) => ({ scope: "acr", rev_month: x.ym }), fLabel: "고유 Funnel" })}</div>`], ["org", "조직별 표", `<div class="card"><h3>조직별 표 (${S.f.level === "am" ? "AM" : "팀"})</h3><p class="desc">집계 수준 ‘AM’ 선택 시 AM별 · 조직별 합계는 담당 전체와 일치</p>
-      <div class="table-wrap" style="max-height:520px"><table class="t"><thead><tr><th>${S.f.level === "am" ? "AM(팀)" : "팀"}</th><th class="num">A</th><th class="num">C</th><th class="num">R 증감</th><th class="num">A+C</th><th class="num">A+C+R</th><th class="num">고유 Funnel</th><th class="num">R 음수 건수</th><th class="num">R 음수 금액</th></tr></thead>
-      <tbody>${orgRows.map((r) => `<tr class="clickable" data-drill='${esc(JSON.stringify(S.f.level === "am" ? { scope: "acr", am_key: r.key } : { scope: "acr", team: r.key }))}'><td>${esc(r.am ? `${r.am} (${r.team})` : r.team)}</td><td class="num">${amt(r.A)}</td><td class="num">${amt(r.C)}</td><td class="num">${amt(r.R)}</td><td class="num">${amt(r.AC)}</td><td class="num"><b>${amt(r.ACR)}</b></td><td class="num">${cnt(r.funnels)}</td><td class="num">${cnt(r.r_neg_count)}</td><td class="num">${amt(r.r_neg_amount)}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">자료 없음</td></tr>'}</tbody></table></div></div>`], ["cmp", "팀·AM 비교 차트", `<div class="grid cols-2">
+    ${tabsBlock("acr", [["period", "기간별 표", `<div class="card"><div class="card-head"><h3>기간별 표</h3><span class="muted">신규 발생분${term ? " · 기간 합은 카드(계약기간 반영 합계)와 다름" : ""}</span></div>${periodTable(pRows, pPool, { first: "기간", drill: (x) => ({ scope: "acr", rev_month: x.ym }), fLabel: "고유 Funnel" })}</div>`], ["org", "조직별 표", `<div class="card"><h3>조직별 표 (${amLv() ? "AM" : "팀"})</h3><p class="desc">집계 수준 ‘AM’ 선택 시 AM별 · 조직별 합계는 담당 전체와 일치</p>
+      <div class="table-wrap" style="max-height:520px"><table class="t"><thead><tr><th>${amLv() ? "AM(팀)" : "팀"}</th><th class="num">A</th><th class="num">C</th><th class="num">R 증감</th><th class="num">A+C</th><th class="num">A+C+R</th><th class="num">고유 Funnel</th><th class="num">R 음수 건수</th><th class="num">R 음수 금액</th></tr></thead>
+      <tbody>${orgRows.map((r) => `<tr class="clickable" data-drill='${esc(JSON.stringify(amLv() ? { scope: "acr", am_key: r.key } : { scope: "acr", team: r.key }))}'><td>${esc(r.am ? `${r.am} (${r.team})` : r.team)}</td><td class="num">${amt(r.A)}</td><td class="num">${amt(r.C)}</td><td class="num">${amt(r.R)}</td><td class="num">${amt(r.AC)}</td><td class="num"><b>${amt(r.ACR)}</b></td><td class="num">${cnt(r.funnels)}</td><td class="num">${cnt(r.r_neg_count)}</td><td class="num">${amt(r.r_neg_amount)}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">자료 없음</td></tr>'}</tbody></table></div></div>`], ["cmp", "팀·AM 비교 차트", `<div class="grid cols-2">
       <div class="card"><h3>팀별 비교</h3><p class="desc">${esc(lbl)} · 단위 ${esc(unitName())}</p><div class="chart-box"><canvas id="teamChart"></canvas></div></div>
       <div class="card"><h3>AM별 비교 (A+C+R 상위 20)</h3><p class="desc">${esc(lbl)}</p><div class="chart-box tall"><canvas id="amChart"></canvas></div></div>
     </div>`], ["cum", "누적 차트", `<div class="card"><h3>누적 (${esc(d.basis["누적"])})</h3><p class="desc">월별 금액과 축을 분리한 별도 차트 · 단위 ${esc(unitName())}</p><div class="chart-box"><canvas id="cumChart"></canvas></div></div>`]])}
@@ -1194,7 +1196,7 @@
     const years = Array.from(new Set((S.meta.options.years || []).concat([y]))).sort((a, b) => a - b);
     const kb = esc(`수주년월 ${y}-01~${y}-12 · 계약기간매출 합계`);
     const dk = (extra) => Object.assign({ scope: "total" }, extra || {});
-    const orgRows = netRows(S.f.level === "am" ? d.by_am : d.by_team);
+    const orgRows = netRows(amLv() ? d.by_am : d.by_team);
     // 시안(2026-11): 요약 5장 + 분기 표·팀별 표 나란히, R 재계약 참고는 접기
     const pSelT = S.f.products.length || S.f.product_group !== "all";
     const crT = d.churn_ref || { amount: 0, count: 0, excluded: 0 };
@@ -1229,9 +1231,9 @@
           <tr><td><b>재계약 후 계약총액 (변경매출 × 계약기간) = R. 재계약</b></td><td class="num"><b>${amt(rf.new_total)}</b></td></tr>
           <tr><td>증감 (재계약 후 − 기존, 계약기간 합계)</td><td class="num">${amt(rf.new_total - rf.prev_total)}</td></tr></tbody></table></div>
         <p class="desc" style="margin-top:6px">R. 재계약은 재계약으로 확보한 매출(변경매출)의 계약기간 합계이며 A+C+R에 포함됩니다. 증감은 기존 계약 대비 늘거나 줄어든 금액입니다. 상품 선택 시에는 R이 상품별 증감 기준이라 위 표와 다를 수 있습니다.</p></details>
-    <div class="card" style="margin-top:14px"><h3>조직별 (${S.f.level === "am" ? "AM" : "팀"})</h3><p class="desc">사이드바 ‘집계 수준’을 AM으로 바꾸면 AM별 · 조직별 합계 = 담당 전체</p>
-      <div class="table-wrap" style="max-height:520px"><table class="t"><thead><tr><th>${S.f.level === "am" ? "AM(팀)" : "팀"}</th><th class="num">A</th><th class="num">C</th><th class="num">R 증감</th><th class="num">A+C</th><th class="num">A+C+R</th><th class="num">건수</th><th class="num" title="변경매출 &lt; 기존매출">R 감액 건수</th></tr></thead>
-      <tbody>${orgRows.map((r) => `<tr class="clickable" data-drill='${esc(JSON.stringify(dk(S.f.level === "am" ? { am_key: r.key } : { team: r.key })))}'><td>${esc(r.am ? `${r.am} (${r.team})` : r.team)}</td><td class="num">${amt(r.A)}</td><td class="num">${amt(r.C)}</td><td class="num">${amt(r.R)}</td><td class="num">${amt(r.AC)}</td><td class="num"><b>${amt(r.ACR)}</b></td><td class="num">${cnt(r.funnels)}</td><td class="num">${cnt(r.r_neg_count)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">자료 없음</td></tr>'}</tbody>
+    <div class="card" style="margin-top:14px"><h3>조직별 (${amLv() ? "AM" : "팀"})</h3><p class="desc">사이드바 ‘집계 수준’을 AM으로 바꾸면 AM별 · 조직별 합계 = 담당 전체</p>
+      <div class="table-wrap" style="max-height:520px"><table class="t"><thead><tr><th>${amLv() ? "AM(팀)" : "팀"}</th><th class="num">A</th><th class="num">C</th><th class="num">R 증감</th><th class="num">A+C</th><th class="num">A+C+R</th><th class="num">건수</th><th class="num" title="변경매출 &lt; 기존매출">R 감액 건수</th></tr></thead>
+      <tbody>${orgRows.map((r) => `<tr class="clickable" data-drill='${esc(JSON.stringify(dk(amLv() ? { am_key: r.key } : { team: r.key })))}'><td>${esc(r.am ? `${r.am} (${r.team})` : r.team)}</td><td class="num">${amt(r.A)}</td><td class="num">${amt(r.C)}</td><td class="num">${amt(r.R)}</td><td class="num">${amt(r.AC)}</td><td class="num"><b>${amt(r.ACR)}</b></td><td class="num">${cnt(r.funnels)}</td><td class="num">${cnt(r.r_neg_count)}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">자료 없음</td></tr>'}</tbody>
       <tfoot><tr><td>담당 합계</td><td class="num">${amt(t.A)}</td><td class="num">${amt(t.C)}</td><td class="num">${amt(t.RC)}</td><td class="num">${amt(t.AC)}</td><td class="num">${amt(t.ACRN)}</td><td class="num">${cnt(t.funnels)}</td><td></td></tr></tfoot></table></div></div>
     ${basisBlock(d.basis)}`;
     $("view").innerHTML = h;
@@ -1244,7 +1246,7 @@
 
   // ------------------------------------------------------------ 페이지: 팀·AM
   async function pageTeam() {
-    const f = Object.assign({}, S.f, { level: S.f.level === "am" ? "am" : "team" });
+    const f = Object.assign({}, S.f, { level: amLv() ? "am" : "team" });
     const j = await api("/view/team", { filters: f });
     setHeader(j);
     const d = j.data;

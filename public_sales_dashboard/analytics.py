@@ -112,6 +112,9 @@ def parse_params(d: dict | None) -> Params:
                 pass
     types = [t for t in _list(d.get("types")) if t in ("A", "C", "R")] or ["A", "C", "R"]
     level = d.get("level") if d.get("level") in ("all", "team", "am") else "all"
+    # AM을 골랐으면 조직별 표는 AM 단위(팀으로 묶으면 그 AM만의 실적이 팀 이름으로 보임)
+    if _list(d.get("ams")) and level != "am":
+        level = "am"
     p = Params(
         base_date=base, ym_from=ym_from, ym_to=ym_to, level=level,
         teams=_list(d.get("teams")), ams=_list(d.get("ams")), types=types,

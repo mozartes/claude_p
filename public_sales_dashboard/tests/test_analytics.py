@@ -492,3 +492,9 @@ def test_total_year_follows_win_range():
     assert p.total_year == 2027
     p = A.parse_params({"base_date": "2026-11-18"})
     assert p.total_year == 2026
+
+
+def test_level_am_when_ams_selected():
+    """AM을 고르면 집계 수준이 팀이어도 조직별 표는 AM 단위."""
+    assert A.parse_params({"level": "team", "ams": ["공공고객팀|홍길*"]}).level == "am"
+    assert A.parse_params({"level": "team"}).level == "team"
