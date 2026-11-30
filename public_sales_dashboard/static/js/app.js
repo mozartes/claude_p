@@ -119,11 +119,16 @@
     updateMeBtn();
     $("prodCount").textContent = S.f.products.length ? `${S.f.products.length}개 선택(상품 월매출)` : gl;
   }
+  // ACR 수주 집계연도 = 기여매출 기준 시작월의 연도(두 기간이 어긋나지 않게 항상 맞춤)
+  function syncYear(f) { const y = Number(String(f.ym_from || "").slice(0, 4)); if (y) f.total_year = y; }
+  // 집계연도 버튼: 기여매출 기준을 그 연도 1~12월로 함께 바꿈
+  function setYear(y) { S.f.total_year = y; S.f.ym_from = `${y}-01`; S.f.ym_to = `${y}-12`; renderFilterInputs(); }
   function readFilters() {
     const f = S.f;
     f.base_date = $("f_base").value || S.meta.defaults.base_date;
     f.ym_from = $("f_from").value || S.meta.defaults.ym_from;
     f.ym_to = $("f_to").value || S.meta.defaults.ym_to;
+    syncYear(f);
     f.win_from = $("f_wfrom").value || ""; f.win_to = $("f_wto").value || "";
     f.teams = selectedValues("f_teams");
     // 선택 팀에 속하지 않는 AM 선택은 해제
@@ -1185,7 +1190,7 @@
     $("view").innerHTML = h;
     bindPeriodToolbar("totPer");
     acrMonthlyChart("totChart", tRows, ["A", "C", "R", "ACR"], (m, key) => openDetail(dk({ win_month: m.ym, acr_type: key && ["A", "C", "R"].includes(key) ? [key] : undefined })));
-    document.querySelectorAll("#tyearSel button").forEach((b) => b.addEventListener("click", () => { S.f.total_year = Number(b.dataset.v); store.set("filters", S.f); render(); }));
+    document.querySelectorAll("#tyearSel button").forEach((b) => b.addEventListener("click", () => { setYear(Number(b.dataset.v)); store.set("filters", S.f); render(); }));
     const mlT = $("totExclML"); if (mlT) mlT.addEventListener("change", () => { S.ui.totExclML = mlT.checked; store.set("ui", S.ui); render(); });
     bindOt();
   }
@@ -1320,7 +1325,7 @@
       S.f.ams = (p.ams || []).filter((x) => S.meta.options.ams.some((a) => a.key === x));
       renderFilterInputs(); store.set("filters", S.f); go("overview");
     });
-    document.querySelectorAll("#mtYear button").forEach((b) => b.addEventListener("click", () => { S.f.total_year = Number(b.dataset.v); store.set("filters", S.f); render(); }));
+    document.querySelectorAll("#mtYear button").forEach((b) => b.addEventListener("click", () => { setYear(Number(b.dataset.v)); store.set("filters", S.f); render(); }));
   }
 
   // ------------------------------------------------------------ 페이지: AM 성과·활동 점검
@@ -1395,7 +1400,7 @@
         scales: isAm ? { x: { min: 0, max: 100, title: { display: true, text: "%" } }, y: { ticks: { autoSkip: false } } } : { y: { min: 0, max: 100, title: { display: true, text: "%" } }, x: { grid: { display: false } } } } });
     barChart("pfWinChart", okRows((r) => r.AC.simple.ok || r.AC.pre.ok), [["수주율(건수)", (r) => r.AC.simple, css("--primary", "#0f766e")], ["수주율(금액)", (r) => r.AC.simple_amt, css("--series-c", "#d9690b")], ["Pre-sales 경유 수주율", (r) => r.AC.pre, css("--series-a", "#2563eb")]]);
     barChart("pfRetChart", okRows((r) => r.ret_cnt.ok), [["리텐션(건수)", (r) => r.ret_cnt, COLORS.R], ["리텐션(금액)", (r) => r.ret_amt, css("--muted", "#6b7280")]]);
-    document.querySelectorAll("#pyearSel button").forEach((b) => b.addEventListener("click", () => { S.f.total_year = Number(b.dataset.v); store.set("filters", S.f); render(); }));
+    document.querySelectorAll("#pyearSel button").forEach((b) => b.addEventListener("click", () => { setYear(Number(b.dataset.v)); store.set("filters", S.f); render(); }));
   }
 
   // ------------------------------------------------------------ 페이지: 고객·상품·입찰
@@ -1742,6 +1747,7 @@
     if (saved && saved._mv !== 4) { saved.mode = "term"; saved._mv = 4; }
     if (!keepFilters) S.f = saved ? Object.assign(def, saved, { th: Object.assign({}, def.th, saved.th || {}) }) : def;
     S.f._dv = S.meta.defaults.version;
+    syncYear(S.f);
     // 사라진 팀·AM·상품 선택 정리
     S.f.teams = S.f.teams.filter((t) => S.meta.options.teams.includes(t));
     const amKeys = new Set(S.meta.options.ams.map((a) => a.key));
