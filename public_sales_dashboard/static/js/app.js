@@ -592,7 +592,9 @@
 
   // ------------------------------------------------------------ 페이지: 종합 현황
   async function pageOverview() {
-    const j = await api("/view/overview", { filters: S.f });
+    // 종합 현황의 ACR 수주 연도 = 기여매출 기준 시작월의 연도(수주 기준 기간 밖이면 그 기간 안으로 맞춤). ACR 수주 메뉴의 집계연도 선택과 무관
+    const ovF = Object.assign({}, S.f, { total_year: Number(String(S.f.ym_from || S.f.base_date || "").slice(0, 4)) || undefined });
+    const j = await api("/view/overview", { filters: ovF });
     setHeader(j);
     const d = j.data;
     if (d.empty) { $("view").innerHTML = emptyState(); return; }
@@ -625,7 +627,7 @@
     let tk = d.total_kpi;
     // ACR 수주 줄은 ACR 수주 화면과 같은 기준(중대형퍼널제외=Y 기본 제외)
     if (tk && totExcl() && !S.f.excl_midlarge) {
-      const tv = (await api("/view/total", { filters: totF() })).data;
+      const tv = (await api("/view/total", { filters: totF(ovF) })).data;
       if (tv && !tv.empty) tk = Object.assign({}, tv.totals, { year: tv.year, r_ref: tv.r_ref, churn_ref: tv.churn_ref, excluded: tv.excluded, r_split: tv.r_split });
     }
     if (tk) {
