@@ -395,12 +395,7 @@
   }
 
   // R 증감 카드 설명: 1줄 = 100만원 이상 / 미만, 2줄 = 재계약 / 해지
-  // R 증감 카드: ‘세부사항’ 링크를 누르면 재계약·해지확정 내역(표)을 펼침/접음
   function rCardMeta(sp, rd, chAmt, chN) {
-    const open = !!S.ui.rDetOpen;
-    return `<span class="row"><span class="rec-link rdet-link" data-rdet="1" role="button" tabindex="0" aria-expanded="${open}">세부사항 ${open ? "▴ 접기" : "▾ 보기"}</span></span><div class="rdet"${open ? "" : " hidden"}>${rCardBody(sp, rd, chAmt, chN)}</div>`;
-  }
-  function rCardBody(sp, rd, chAmt, chN) {
     if (!sp || !sp.big) return `<span class="row"><span>재계약 ${amt(rd)}</span></span><span class="row"><span>해지확정 ${amt(chAmt)}${chN != null ? ` · ${cnt(chN)}건` : ""}</span></span>`;
     // 재계약 / 해지확정 × 기존 월매출 100만원 이상 / 미만
     return `<table class="rgrid" title="기존 월매출(재계약 전) 기준 · 100만원 미만에는 미입력 포함 · 괄호는 건수"><thead><tr><th></th><th>합계</th><th>100만↑</th><th>미만</th></tr></thead><tbody>
@@ -1801,13 +1796,6 @@
     $("toggleFilters").addEventListener("click", () => $("sidebar").classList.toggle("show-filters"));
     // 위임: 드릴다운·원본 행·이동
     $("view").addEventListener("click", (e) => {
-      const rdEl = e.target.closest("[data-rdet]");
-      if (rdEl) {
-        e.stopPropagation(); S.ui.rDetOpen = !S.ui.rDetOpen; store.set("ui", S.ui);
-        document.querySelectorAll(".rdet").forEach((x) => { x.hidden = !S.ui.rDetOpen; });
-        document.querySelectorAll("[data-rdet]").forEach((x) => { x.textContent = `세부사항 ${S.ui.rDetOpen ? "▴ 접기" : "▾ 보기"}`; x.setAttribute("aria-expanded", S.ui.rDetOpen ? "true" : "false"); });
-        return;
-      }
       const recEl = e.target.closest("[data-rec]");
       if (recEl) {
         e.stopPropagation(); S.ui.recOpen = !S.ui.recOpen; store.set("ui", S.ui);
@@ -1837,7 +1825,7 @@
       const t = document.getElementById(b.dataset.colmore); if (!t) return;
       t.classList.toggle("show-all"); b.textContent = t.classList.contains("show-all") ? "핵심 열만" : "열 더 보기";
     });
-    $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".kpi[data-drill], .alert[data-drill], .alert[data-goto], [data-rec], [data-rdet]")) e.target.click(); });
+    $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".kpi[data-drill], .alert[data-drill], .alert[data-goto], [data-rec]")) e.target.click(); });
   }
 
   async function init() {

@@ -420,19 +420,30 @@
     });
   }
 
-  // R 증감 카드 설명: 1줄 = 100만원 이상 / 미만, 2줄 = 재계약 / 해지
-  // R 증감 카드: ‘세부사항’ 링크를 누르면 재계약·해지확정 내역(표)을 펼침/접음
-  function rCardMeta(sp, rd, chAmt, chN) {
-    const open = !!S.ui.rDetOpen;
-    return `<span class="row"><span class="rec-link rdet-link" data-rdet="1" role="button" tabindex="0" aria-expanded="${open}">세부사항 ${open ? "▴ 접기" : "▾ 보기"}</span></span><div class="rdet"${open ? "" : " hidden"}>${rCardBody(sp, rd, chAmt, chN)}</div>`;
+  // R 증감 카드: 재계약 / 해지확정 × 100만원 이상 / 미만 — 각 칸·‘세부사항’은 상세 목록 링크
+  // 드릴 조건은 카드 금액과 같은 기준(수주 = 선택 수주연도, 기여매출 = 조회기간 반영분)
+  function rDrills(kind, y, extra) {
+    const x = extra || {};
+    if (kind === "total") return {
+      renew: Object.assign({ scope: "total", acr_type: ["R"], status: ["재계약완료"] }, x),
+      churn: Object.assign({ acr_type: ["R"], status: ["해지확정"], win_year: y }, x),
+      all: Object.assign({ acr_type: ["R"], status: ["재계약완료", "해지확정"], win_year: y }, x),
+    };
+    return {
+      renew: Object.assign({ scope: "acr", acr_type: ["R"], status: ["재계약완료"] }, x),
+      churn: Object.assign({ scope: "acr_churn", status: ["해지확정"] }, x),
+      all: Object.assign({ scope: "acr_r" }, x),
+    };
   }
-  function rCardBody(sp, rd, chAmt, chN) {
-    if (!sp || !sp.big) return `<span class="row"><span>재계약 ${amt(rd)}</span></span><span class="row"><span>해지확정 ${amt(chAmt)}${chN != null ? ` · ${cnt(chN)}건` : ""}</span></span>`;
-    // 재계약 / 해지확정 × 기존 월매출 100만원 이상 / 미만
-    return `<table class="rgrid" title="기존 월매출(재계약 전) 기준 · 100만원 미만에는 미입력 포함 · 괄호는 건수"><thead><tr><th></th><th>합계</th><th>100만↑</th><th>미만</th></tr></thead><tbody>
-      <tr><th>재계약</th><td>${amt(rd)}</td><td>${amt(sp.big.renew)}</td><td>${amt(sp.small.renew)}</td></tr>
-      <tr><th>해지확정</th><td>${amt(chAmt)}</td><td>${amt(sp.big.churn)}</td><td>${amt(sp.small.churn)}</td></tr>
-      <tr class="rg-tot"><th>R 증감</th><td>${amt(rd + chAmt)}</td><td>${amt(sp.big.R)}</td><td>${amt(sp.small.R)}</td></tr></tbody></table>`;
+  function rCardMeta(sp, rd, chAmt, chN, dr) {
+    const L = (txt, drill, band, tip) => drill ? `<span class="link rg-l" data-drill='${esc(JSON.stringify(band ? Object.assign({}, drill, { prev_band: band }) : drill))}' title="${esc(tip || "상세 목록 열기")}">${txt}</span>` : txt;
+    const more = dr ? `<span class="link rg-more" data-drill='${esc(JSON.stringify(dr.all))}' title="재계약완료·해지확정 전체 상세 목록">세부사항 ›</span>` : "";
+    const R = dr && dr.renew, C = dr && dr.churn, A = dr && dr.all;
+    if (!sp || !sp.big) return `<span class="row"><span>${L("재계약", R, null, "재계약완료 건 상세 목록")} ${L(amt(rd), R)}</span>${more}</span><span class="row"><span>${L("해지확정", C, null, "해지확정 건 상세 목록")} ${L(amt(chAmt), C)}${chN != null ? ` · ${cnt(chN)}건` : ""}</span></span>`;
+    return `<table class="rgrid" title="기존 월매출(재계약 전) 기준 · 100만원 미만에는 미입력 포함 · 금액을 누르면 해당 건 상세 목록"><thead><tr><th>${more}</th><th>합계</th><th>100만↑</th><th>미만</th></tr></thead><tbody>
+      <tr><th>${L("재계약", R, null, "재계약완료 건 상세 목록")}</th><td>${L(amt(rd), R)}</td><td>${L(amt(sp.big.renew), R, "big")}</td><td>${L(amt(sp.small.renew), R, "small")}</td></tr>
+      <tr><th>${L("해지확정", C, null, "해지확정 건 상세 목록")}</th><td>${L(amt(chAmt), C)}</td><td>${L(amt(sp.big.churn), C, "big")}</td><td>${L(amt(sp.small.churn), C, "small")}</td></tr>
+      <tr class="rg-tot"><th>${L("R 증감", A, null, "재계약완료·해지확정 전체 상세 목록")}</th><td>${L(amt(rd + chAmt), A)}</td><td>${L(amt(sp.big.R), A, "big")}</td><td>${L(amt(sp.small.R), A, "small")}</td></tr></tbody></table>`;
   }
   // R 증감 구분: 기존 월매출(재계약 전) 100만원 이상 / 미만
   function rSplitLine(v) {
@@ -660,7 +671,7 @@
     // ① 핵심 KPI — 시안(2026-11): 줄마다 Hero(A+C+R) + A · C · R 증감 · A+C 5장, 설명 2줄 이내, R 재계약은 참고 1줄
     const sub = (t) => `<span class="h-period">${t}</span>`;
     const heroMeta = (o, rc, fn) => `${row(`A+C ${amt(o.AC)} + R 증감 ${amt(rc)}`, fn)}<div class="mini" aria-hidden="true"><span style="width:${wOf(o.A, o.AC)}%;background:var(--series-a)"></span><span style="width:${wOf(o.C, o.AC)}%;background:var(--series-c)"></span></div>${row(`A ${pctOf(o.A, o.AC)} · C ${pctOf(o.C, o.AC)}`, "A+C 구성비")}`;
-    const rcCard = (rd, chAmt, chN, drill, sp) => kpiCard("R 증감", amt(rd + chAmt), rCardMeta(sp, rd, chAmt, chN), "neg", drill);
+    const rcCard = (rd, chAmt, chN, dr, sp) => kpiCard("R 증감", amt(rd + chAmt), rCardMeta(sp, rd, chAmt, chN, dr), "neg", dr.all);
     let tk = d.total_kpi;
     // ACR 수주 줄은 ACR 수주 화면과 같은 기준(중대형퍼널제외=Y 기본 제외)
     if (tk && totExcl() && !S.f.excl_midlarge) {
@@ -680,7 +691,7 @@
         ${kpiCard("A+C+R 수주", amt(acrT), heroMeta(tk, rChgT, `A+C ${cnt(tk.funnels_A + tk.funnels_C)}건`), "hero", tdk())}
         ${kpiCard("A 수주", amt(tk.A), row(`${cnt(tk.funnels_A)}건`, `A+C 중 ${pctOf(tk.A, tk.AC)}`), "a", tdk({ acr_type: ["A"] }))}
         ${kpiCard("C 수주", amt(tk.C), row(`${cnt(tk.funnels_C)}건`, `A+C 중 ${pctOf(tk.C, tk.AC)}`), "c", tdk({ acr_type: ["C"] }))}
-        ${rcCard(rdT, cr.amount, cr.count, { status: ["해지확정"], period: "win_ym" }, tk.r_split)}
+        ${rcCard(rdT, cr.amount, cr.count, rDrills("total", tk.year), tk.r_split)}
       </div>
       ${rSplitLine(tk)}</section>`;
     }
@@ -700,7 +711,7 @@
       ${kpiCard("A+C+R 기여매출", amt(acrNet), heroMeta(a, rChg, `고유 ${cnt(a.funnels)}건`) + recLink(acrOv), "hero", { scope: "acr" })}
       ${kpiCard("A 기여매출", amt(a.A), row(`${cnt(a.funnels_A)}건`, `A+C 중 ${pctOf(a.A, a.AC)}`), "a", { scope: "acr", acr_type: ["A"] })}
       ${kpiCard("C 기여매출", amt(a.C), row(`${cnt(a.funnels_C)}건`, `A+C 중 ${pctOf(a.C, a.AC)}`), "c", { scope: "acr", acr_type: ["C"] })}
-      ${rcCard(rdX, chX.amount, chX.funnels, { status: ["해지확정"], period: "rev_ym" }, acrOv && acrOv.r_split)}
+      ${rcCard(rdX, chX.amount, chX.funnels, rDrills("acr"), acrOv && acrOv.r_split)}
       ${kpiCard("A+C 기여매출", amt(a.AC), row(`${cnt(a.funnels_A + a.funnels_C)}건`, ""), "", { scope: "acr", acr_type: ["A", "C"] })}
       ${genRCard(rt, "r")}
     </div>
@@ -1015,7 +1026,7 @@
       ${kpiCard("A+C+R. 기여매출", amt(t.A + t.C + rcA), `<span class="row"><span>A+C ${amt(t.AC)} + R 증감 ${amt(rcA)}</span><span>고유 ${cnt(t.funnels)}건</span></span><div class="mini" aria-hidden="true"><span style="width:${t.AC > 0 && t.A > 0 ? (t.A / t.AC * 100).toFixed(1) : 0}%;background:var(--series-a)"></span><span style="width:${t.AC > 0 && t.C > 0 ? (t.C / t.AC * 100).toFixed(1) : 0}%;background:var(--series-c)"></span></div>` + recLink(d), "hero", { scope: "acr" })}
       ${kpiCard("A. 기여매출", amt(t.A), `<span class="row"><span>${cnt(t.funnels_A)}건</span><span>A+C 중 ${t.AC > 0 ? (t.A / t.AC * 100).toFixed(1) + "%" : "—"}</span></span>`, "a", { scope: "acr", acr_type: ["A"] })}
       ${kpiCard("C. 기여매출", amt(t.C), `<span class="row"><span>${cnt(t.funnels_C)}건</span><span>A+C 중 ${t.AC > 0 ? (t.C / t.AC * 100).toFixed(1) + "%" : "—"}</span></span>`, "c", { scope: "acr", acr_type: ["C"] })}
-      ${kpiCard("R. 증감", amt(rcA), rCardMeta(d.r_split, rdA, chA.amount, chA.funnels), "neg", { status: ["해지확정"], period: "rev_ym" })}
+      ${kpiCard("R. 증감", amt(rcA), rCardMeta(d.r_split, rdA, chA.amount, chA.funnels, rDrills("acr")), "neg", rDrills("acr").all)}
       ${kpiCard("A+C. 기여매출", amt(t.AC), `<span class="row"><span>${cnt(t.funnels_A + t.funnels_C)}건</span></span>`, "", { scope: "acr", acr_type: ["A", "C"] })}
     </div>
     ${genStrip(t.AC, t.funnels_A + t.funnels_C, rtA, `R = 재계약 후 매출(감소분 반영) · ${lbl}`)}
@@ -1194,7 +1205,7 @@
       ${kpiCard("A+C+R. 매출", amt(t.A + t.C + rcT), `<span class="row"><span>A+C ${amt(t.AC)} + R 증감 ${amt(rcT)}</span><span>A+C ${cnt(t.funnels_A + t.funnels_C)}건</span></span><div class="mini" aria-hidden="true"><span style="width:${t.AC > 0 && t.A > 0 ? (t.A / t.AC * 100).toFixed(1) : 0}%;background:var(--series-a)"></span><span style="width:${t.AC > 0 && t.C > 0 ? (t.C / t.AC * 100).toFixed(1) : 0}%;background:var(--series-c)"></span></div>`, "hero", dk())}
       ${kpiCard("A. 수주", amt(t.A), `<span class="row"><span>${cnt(t.funnels_A)}건</span><span>A+C 중 ${t.AC > 0 ? (t.A / t.AC * 100).toFixed(1) + "%" : "—"}</span></span>`, "a", dk({ acr_type: ["A"] }))}
       ${kpiCard("C. 수주", amt(t.C), `<span class="row"><span>${cnt(t.funnels_C)}건</span><span>A+C 중 ${t.AC > 0 ? (t.C / t.AC * 100).toFixed(1) + "%" : "—"}</span></span>`, "c", dk({ acr_type: ["C"] }))}
-      ${kpiCard("R. 증감", amt(rcT), rCardMeta(d.r_split, rdT, crT.amount, crT.count), "neg", { status: ["해지확정"], period: "win_ym" })}
+      ${kpiCard("R. 증감", amt(rcT), rCardMeta(d.r_split, rdT, crT.amount, crT.count, rDrills("total", y)), "neg", rDrills("total", y).all)}
     </div>
     ${rSplitLine(d)}
     ${Object.keys(d.excluded).length ? `<div class="notice warn">집계에서 제외: ${Object.entries(d.excluded).map(([k, v]) => `${esc(k)} ${v}건`).join(", ")}</div>` : ""}
@@ -1324,7 +1335,7 @@
         ${kpiCard("A+C+R 수주", amt(acrT), `<span class="row"><span>A+C ${amt(t.AC)} + R 증감 ${amt(rc)}</span></span>`, "hero", dkT())}
         ${kpiCard("A 수주", amt(t.A), `<span class="row"><span>${cnt(t.funnels_A)}건</span></span>`, "a", dkT({ acr_type: ["A"] }))}
         ${kpiCard("C 수주", amt(t.C), `<span class="row"><span>${cnt(t.funnels_C)}건</span></span>`, "c", dkT({ acr_type: ["C"] }))}
-        ${kpiCard("R 증감", amt(rc), `<span class="row"><span>재계약 ${amt(rd)}</span></span><span class="row"><span>해지 ${amt(cr.amount)} · ${cnt(cr.count)}건</span></span>`, "neg", { status: ["해지확정"], period: "win_ym" })}
+        ${kpiCard("R 증감", amt(rc), rCardMeta(null, rd, cr.amount, cr.count, rDrills("total", y)), "neg", rDrills("total", y).all)}
       </div></section>
       <section class="ov-sec"><div class="ov-h"><h3>기여매출 · 진행 현황 ${sub(`${esc(S.f.ym_from)}~${esc(S.f.ym_to)}`)}</h3><span class="unit">단위 ${esc(unitName())}</span></div>
       <div class="grid kpis">
@@ -1853,13 +1864,6 @@
     $("toggleFilters").addEventListener("click", () => $("sidebar").classList.toggle("show-filters"));
     // 위임: 드릴다운·원본 행·이동
     $("view").addEventListener("click", (e) => {
-      const rdEl = e.target.closest("[data-rdet]");
-      if (rdEl) {
-        e.stopPropagation(); S.ui.rDetOpen = !S.ui.rDetOpen; store.set("ui", S.ui);
-        document.querySelectorAll(".rdet").forEach((x) => { x.hidden = !S.ui.rDetOpen; });
-        document.querySelectorAll("[data-rdet]").forEach((x) => { x.textContent = `세부사항 ${S.ui.rDetOpen ? "▴ 접기" : "▾ 보기"}`; x.setAttribute("aria-expanded", S.ui.rDetOpen ? "true" : "false"); });
-        return;
-      }
       const recEl = e.target.closest("[data-rec]");
       if (recEl) {
         e.stopPropagation(); S.ui.recOpen = !S.ui.recOpen; store.set("ui", S.ui);
@@ -1893,7 +1897,7 @@
       const t = document.getElementById(b.dataset.colmore); if (!t) return;
       t.classList.toggle("show-all"); b.textContent = t.classList.contains("show-all") ? "핵심 열만" : "열 더 보기";
     });
-    $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".kpi[data-drill], .alert[data-drill], .alert[data-goto], [data-rec], [data-rdet]")) e.target.click(); });
+    $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".kpi[data-drill], .alert[data-drill], .alert[data-goto], [data-rec]")) e.target.click(); });
   }
 
   async function init() {

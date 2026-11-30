@@ -518,3 +518,10 @@ tr.bw-tot td { border-top: 1px solid var(--border); }
 .rec-link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
 .rec-box { margin-top: 8px; }
 .ot-embed-h { font-size: 13px; font-weight: 500; } .ot-embed .tg-tools { margin-top: 12px; }
+
+/* R 증감 카드: 재계약·해지확정 하이퍼링크 + 세부사항 */
+.kpi .meta .rg-l { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+.kpi .meta .rg-l:hover { color: var(--primary); text-decoration-style: solid; }
+.kpi .meta .rg-more { color: var(--primary); font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; text-decoration: none; }
+.kpi .meta .rg-more:hover { text-decoration: underline; }
+.kpi .meta .rgrid thead th:first-child { text-align: left; }

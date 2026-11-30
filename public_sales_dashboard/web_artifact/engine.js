@@ -1342,7 +1342,7 @@
   }
 
   // ================================================================ 상세 목록(드릴다운)
-  const DRILL_KEYS = ["scope", "status", "acr_type", "bucket", "imminent", "prob_band", "rev_month", "win_month", "win_year", "reg_type", "lose_overconf", "code", "team", "am_key", "ym", "product", "customer", "bid_no", "prob_bin", "period", "change", "level", "min_contract", "after_period", "lead_min"];
+  const DRILL_KEYS = ["scope", "status", "acr_type", "bucket", "imminent", "prob_band", "rev_month", "win_month", "win_year", "reg_type", "lose_overconf", "code", "team", "am_key", "ym", "product", "customer", "bid_no", "prob_bin", "period", "change", "level", "min_contract", "after_period", "lead_min", "prev_band"];
   function drillRows(ds, p, drill) {
     const d = {};
     Object.entries(drill || {}).forEach(([k, v]) => { if (DRILL_KEYS.includes(k) && v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && !v.length)) d[k] = v; });
@@ -1364,6 +1364,14 @@
       const s = new Set(con.map((x) => x.row));
       rows = rows.filter((r) => s.has(r.row));
       desc.push(`확정 ACR 포함(${MODES[p.mode]})`);
+    } else if (scope === "acr_churn" || scope === "acr_r") {
+      // R 증감 드릴: 해지 감소(acr_churn) / 재계약 증감 + 해지 감소(acr_r) — 카드 금액과 같은 기여매출 규칙
+      const s = new Set();
+      const chSub = df.filter((r) => r.status === "해지확정").map((r) => Object.assign({}, r, { status: CFG.ACR_CONFIRMED_STATUS[r.acr_type], new_monthly: r.monthly }));
+      if (chSub.length) contributions(chSub, p.mode, p.ym_from, p.ym_to, p.products)[0].forEach((x) => s.add(x.row));
+      if (scope === "acr_r") contributions(df, p.mode, p.ym_from, p.ym_to, p.products)[0].filter((x) => x.acr_type === "R").forEach((x) => s.add(x.row));
+      rows = rows.filter((r) => s.has(r.row));
+      desc.push(scope === "acr_r" ? `R 증감 반영(재계약·해지, ${MODES[p.mode]})` : `해지 감소 반영(${MODES[p.mode]})`);
     } else if (scope === "acr_excluded") { rows = rows.filter((r) => { const b = basis.get(r.row); return b.confirmed && b.excl_reason; }); desc.push("확정 ACR 조건이나 계산 제외"); }
     else if (scope === "checks") { rows = rows.filter((r) => ck.get(r.row).codes.length); desc.push("우선 확인 대상"); }
     else if (scope === "in_progress") { rows = rows.filter((r) => isProg(r.status)); desc.push("진행 중"); }
@@ -1389,6 +1397,7 @@
     if (d.lead_min) { const lm = Number(d.lead_min); rows = rows.filter((r) => gte(r.lead_days, lm)); desc.push(`수주 ${lm}일 이상 전 등록`); }
     if (d.after_period) { rows = rows.filter((r) => nn(r.win_ym) && r.win_ym > p.ym_to); desc.push(`수주년월 ${ymLabel(p.ym_to)} 이후`); }
     if (d.min_contract) { const thr = rateMinContract(); rows = rows.filter((r) => gte(r.contract_amt, thr)); desc.push("계약기간매출 100만원 이상"); }
+    if (d.prev_band) { const thr = rateMinContract(); rows = rows.filter((r) => d.prev_band === "big" ? gte(r.prev_monthly, thr) : !gte(r.prev_monthly, thr)); desc.push(d.prev_band === "big" ? "기존 월매출 100만원 이상" : "기존 월매출 100만원 미만(미입력 포함)"); }
     if (d.lose_overconf) { rows = rows.filter((r) => gte(r.hist_maxp_open, 70)); desc.push("이력상 가능성 70% 이상"); }
     if (d.win_month) { const wm = Number(d.win_month); rows = rows.filter((r) => r.win_ym === wm); desc.push(`수주년월=${ymLabel(wm)}`); }
     if (d.rev_month) { const rm = Number(d.rev_month); rows = rows.filter((r) => r.rev_ym === rm); desc.push(`매출발생년월=${ymLabel(rm)}`); }
