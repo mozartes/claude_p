@@ -437,13 +437,16 @@
   }
   function rCardMeta(sp, rd, chAmt, chN, dr) {
     const L = (txt, drill, band, tip) => drill ? `<span class="link rg-l" data-drill='${esc(JSON.stringify(band ? Object.assign({}, drill, { prev_band: band }) : drill))}' title="${esc(tip || "상세 목록 열기")}">${txt}</span>` : txt;
-    const more = dr ? `<span class="link rg-more" data-drill='${esc(JSON.stringify(dr.all))}' title="재계약완료·해지확정 전체 상세 목록">세부사항 ›</span>` : "";
+    // ‘세부사항’ = 바로 아래 재계약·해지확정·R 증감 줄을 펼치는 링크(각 줄·금액은 상세 목록 링크)
+    const open = !!S.ui.rDetOpen;
+    const more = `<span class="rec-link rg-more" data-rdet="1" role="button" tabindex="0" aria-expanded="${open}" title="재계약·해지확정·R 증감 내역 펼치기/접기">세부사항 ${open ? "▴" : "▾"}</span>`;
+    const wrap = (h) => `<span class="row">${more}</span><div class="rdet"${open ? "" : " hidden"}>${h}</div>`;
     const R = dr && dr.renew, C = dr && dr.churn, A = dr && dr.all;
-    if (!sp || !sp.big) return `<span class="row"><span>${L("재계약", R, null, "재계약완료 건 상세 목록")} ${L(amt(rd), R)}</span>${more}</span><span class="row"><span>${L("해지확정", C, null, "해지확정 건 상세 목록")} ${L(amt(chAmt), C)}${chN != null ? ` · ${cnt(chN)}건` : ""}</span></span>`;
-    return `<table class="rgrid" title="기존 월매출(재계약 전) 기준 · 100만원 미만에는 미입력 포함 · 금액을 누르면 해당 건 상세 목록"><thead><tr><th>${more}</th><th>합계</th><th>100만↑</th><th>미만</th></tr></thead><tbody>
+    if (!sp || !sp.big) return wrap(`<span class="row"><span>${L("재계약", R, null, "재계약완료 건 상세 목록")} ${L(amt(rd), R)}</span></span><span class="row"><span>${L("해지확정", C, null, "해지확정 건 상세 목록")} ${L(amt(chAmt), C)}${chN != null ? ` · ${cnt(chN)}건` : ""}</span></span><span class="row"><span>${L("R 증감", A, null, "재계약완료·해지확정 전체 상세 목록")} ${L(amt(rd + chAmt), A)}</span></span>`);
+    return wrap(`<table class="rgrid" title="기존 월매출(재계약 전) 기준 · 100만원 미만에는 미입력 포함 · 금액을 누르면 해당 건 상세 목록"><thead><tr><th></th><th>합계</th><th>100만↑</th><th>미만</th></tr></thead><tbody>
       <tr><th>${L("재계약", R, null, "재계약완료 건 상세 목록")}</th><td>${L(amt(rd), R)}</td><td>${L(amt(sp.big.renew), R, "big")}</td><td>${L(amt(sp.small.renew), R, "small")}</td></tr>
       <tr><th>${L("해지확정", C, null, "해지확정 건 상세 목록")}</th><td>${L(amt(chAmt), C)}</td><td>${L(amt(sp.big.churn), C, "big")}</td><td>${L(amt(sp.small.churn), C, "small")}</td></tr>
-      <tr class="rg-tot"><th>${L("R 증감", A, null, "재계약완료·해지확정 전체 상세 목록")}</th><td>${L(amt(rd + chAmt), A)}</td><td>${L(amt(sp.big.R), A, "big")}</td><td>${L(amt(sp.small.R), A, "small")}</td></tr></tbody></table>`;
+      <tr class="rg-tot"><th>${L("R 증감", A, null, "재계약완료·해지확정 전체 상세 목록")}</th><td>${L(amt(rd + chAmt), A)}</td><td>${L(amt(sp.big.R), A, "big")}</td><td>${L(amt(sp.small.R), A, "small")}</td></tr></tbody></table>`);
   }
   // R 증감 구분: 기존 월매출(재계약 전) 100만원 이상 / 미만
   function rSplitLine(v) {
@@ -1864,6 +1867,13 @@
     $("toggleFilters").addEventListener("click", () => $("sidebar").classList.toggle("show-filters"));
     // 위임: 드릴다운·원본 행·이동
     $("view").addEventListener("click", (e) => {
+      const rdEl = e.target.closest("[data-rdet]");
+      if (rdEl) {
+        e.stopPropagation(); S.ui.rDetOpen = !S.ui.rDetOpen; store.set("ui", S.ui);
+        document.querySelectorAll(".rdet").forEach((x) => { x.hidden = !S.ui.rDetOpen; });
+        document.querySelectorAll("[data-rdet]").forEach((x) => { x.textContent = `세부사항 ${S.ui.rDetOpen ? "▴" : "▾"}`; x.setAttribute("aria-expanded", S.ui.rDetOpen ? "true" : "false"); });
+        return;
+      }
       const recEl = e.target.closest("[data-rec]");
       if (recEl) {
         e.stopPropagation(); S.ui.recOpen = !S.ui.recOpen; store.set("ui", S.ui);
@@ -1897,7 +1907,7 @@
       const t = document.getElementById(b.dataset.colmore); if (!t) return;
       t.classList.toggle("show-all"); b.textContent = t.classList.contains("show-all") ? "핵심 열만" : "열 더 보기";
     });
-    $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".kpi[data-drill], .alert[data-drill], .alert[data-goto], [data-rec]")) e.target.click(); });
+    $("view").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches(".kpi[data-drill], .alert[data-drill], .alert[data-goto], [data-rec], [data-rdet]")) e.target.click(); });
   }
 
   async function init() {
